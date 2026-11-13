@@ -4,6 +4,8 @@
 
 论文默认配置使用联合随机投影树和 FP32 GEMM 初始化，执行四轮单向传播，活动宽度为 8，历史池为 40。前向选边最多保留 32 条，反向提名后每行最多保留 64 条。稀疏接收和仅对超容行执行几何剪枝均包含在默认实现中。[算法与剪枝扩展](docs/algorithm.md)
 
+工程冻结版对阶段 2 的距离计算和候选写回、阶段 3 的几何比较以及主机输出初始化做了等价优化。论文默认参数为 L128、单树、四轮、A8/B2 和历史 40。构建回归可与原始版本逐图核验。[构建回归与计时](docs/benchmarks.md#构建性能回归)
+
 ## 构建
 
 需要 x86-64 Linux、CMake 3.22 或更新版本、支持 C++17 和 OpenMP 的 GCC、CUDA Toolkit 含 cuBLAS、兼容的 NVIDIA 驱动。实验脚本和测试使用 Python 3 和 NumPy，绘图另需 Matplotlib。已验证环境为 Ubuntu 22.04 / WSL2、GCC 11.4、CUDA 12.8、RTX 4070 Laptop（SM 89）。在其他 GPU 上请使用本机的 CUDA 架构号。构建只读取本地文件。Python 依赖版本下限见 [requirements.txt](benchmarks/requirements.txt)。

@@ -28,13 +28,17 @@ static void ck(cudaError_t e) {
         throw std::runtime_error(cudaGetErrorString(e));
 }
 
+struct Allocation {
+    void *pointer;
+    size_t bytes;
+};
 struct State {
     char *a = nullptr, *b = nullptr;
     const char *hosta = nullptr, *hostb = nullptr;
     U ns, n, dim, stride, offset;
     U *cross = nullptr, *width = nullptr;
     float *cd = nullptr;
-    std::vector<void *> alloc;
+    std::vector<Allocation> alloc;
     size_t bytes = 0, peak = 0;
 };
 static thread_local State s;
@@ -42,7 +46,7 @@ template <class T> T *alloc(size_t n) {
     T *p = nullptr;
     ck(cudaMalloc(&p, n * sizeof(T)));
     try {
-        s.alloc.push_back(p);
+        s.alloc.push_back({p, n * sizeof(T)});
     } catch (...) {
         cudaFree(p);
         throw;
@@ -69,10 +73,25 @@ static Q sum_stats(Q *p, size_t n) {
     return z;
 }
 
+// At a phase boundary only input rows and the current candidate pool remain live.
+static void release_workspace() {
+    for (auto &block : s.alloc) {
+        void *p = block.pointer;
+        if (p == s.a || p == s.b || p == s.cross || p == s.cd || p == s.width)
+            continue;
+        ck(cudaFree(p));
+        s.bytes -= block.bytes;
+        block.pointer = nullptr;
+    }
+    s.alloc.erase(
+        std::remove_if(s.alloc.begin(), s.alloc.end(), [](Allocation b) { return !b.pointer; }),
+        s.alloc.end());
+}
 struct Arena {
     ~Arena() {
         for (auto p : s.alloc)
-            cudaFree(p);
+            if (p.pointer)
+                cudaFree(p.pointer);
         s = State{};
     }
 };
@@ -113,9 +132,11 @@ SelectedRows gpu_select(const Index &a, const Index &b, const MergeConfig &c, Bu
         st.upload_seconds = now() - last;
         last = now();
         joint_partition(c.leaf_size, c.trees, c.seed, st);
+        release_workspace();
         st.stage1_seconds = now() - last;
         last = now();
         propagate_history(c, st);
+        release_workspace();
         st.stage2_seconds = now() - last;
         last = now();
         select_rows(c, st, result);

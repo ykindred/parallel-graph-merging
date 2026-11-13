@@ -92,6 +92,25 @@ def main(p):
     small_flat(tied,np.zeros((24,7),dtype="f"));small_flat(singleton,np.zeros((1,7),dtype="f"))
     for args in ((),("--trees","2"),("--leaf","256")):
         merge(singleton,tied,*args);contents(output)
+    # Bulk copying input payloads must not leak unused native adjacency slots into the graph.
+    # Use tied coordinates on both sides, across the two specialization sizes and the fallback.
+    for dim in (100,128,129):
+        left,right=p/"left",p/"right"
+        for path,n in ((left,64),(right,77)):
+            x=(np.arange(n*dim).reshape(n,dim)%9).astype("<f4")
+            x[::3]=0
+            small_flat(path,x)
+        merge(left,right);canonical=output.read_bytes()
+        for path in (left,right):
+            native=bytearray(path.read_bytes());header=HEADER.unpack_from(native)
+            for u in range(header[2]):
+                row=96+u*header[3]
+                degree=struct.unpack_from("<I",native,row)[0]
+                start=row+4*(1+degree)
+                native[start:row+260]=bytes([0xa5])*(row+260-start)
+            path.write_bytes(native)
+        merge(left,right)
+        assert output.read_bytes()==canonical
     a2=p/"flat";small_flat(a2,np.arange(84,dtype="f").reshape(12,7))
     merge(a2,tied);expected=digest(output)
     # Permute internal rows of a flat source while keeping external identity and graph order.

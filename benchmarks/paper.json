@@ -253,6 +253,12 @@
         "receiver": "dense",
         "overflow-only": 0
       }
+    },
+    "round3": {
+      "method": "paper",
+      "options": {
+        "rounds": 3
+      }
     }
   }
 }

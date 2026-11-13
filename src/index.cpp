@@ -171,23 +171,24 @@ Index IndexBuilder::initialize(const Index &first, const Index &second, uint64_t
              out.entry_, 32,         64,         32,           1.0 / std::log(32.0), 40};
     out.header_.resize(96);
     std::memcpy(out.header_.data(), &h, 96);
-    out.rows_.resize(size_t(out.count_) * out.stride());
+    out.rows_.reserve(size_t(out.count_) * out.stride());
+    for (const Index *input : {&first, &second}) {
+        const char *base = input->records();
+        out.rows_.insert(out.rows_.end(), base, base + size_t(input->size()) * out.stride());
+    }
     out.upper_.resize(size_t(out.count_) * 4, 0);
     for (unsigned u = 0; u < out.count_; ++u) {
-        bool right = u >= first.size();
-        const auto &input = right ? second : first;
-        const auto *src = input.row(right ? u - first.size() : u);
-        auto *dst = out.rows_.data() + size_t(u) * out.stride();
-        edges += src[0];
-        std::memcpy(dst, src, (1 + src[0]) * 4);
-        if (right) {
-            auto *edges = reinterpret_cast<unsigned *>(dst) + 1;
-            for (unsigned j = 0; j < src[0]; ++j)
-                edges[j] += first.size();
+        char *record = out.rows_.data() + size_t(u) * out.stride();
+        auto *row = reinterpret_cast<unsigned *>(record);
+        const unsigned degree = row[0];
+        edges += degree;
+        std::fill(row + 1 + degree, row + 65, 0u);
+        if (u >= first.size()) {
+            for (unsigned j = 1; j <= degree; ++j)
+                row[j] += first.size();
         }
-        std::memcpy(dst + 260, input.vector(right ? u - first.size() : u), out.dimension_ * 4);
         uint64_t label = u;
-        std::memcpy(dst + h.label, &label, 8);
+        std::memcpy(record + h.label, &label, sizeof(label));
     }
     return out;
 }

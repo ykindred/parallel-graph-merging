@@ -54,3 +54,15 @@ Recall 分母为 10 × 查询数。每个 ef 先取各重复块的每查询延�
 ## 新实验入口
 
 同一算法增加消融时，在配置的 `methods` 中新增 `{"method":"paper","options":{"rounds":2}}` 一类条目，指定新结果目录即可。新增数据在 `cases` 中登记尺寸、种子、实测 ef 网格和指纹，支持外置 JSON 通过 `--config` 加载。新 baseline 在 `benchmarks/methods.py` 增加单独的构建适配器，使其输出同一标签空间的底层图，再复用现有查询和插值流程。
+
+## 构建性能回归
+
+先用固定来源的二进制和当前构建比较。下面的命令预热一对，然后交替运行五对真实合并。每次检查整个索引的 SHA-256 与距离计数，输出原始 JSONL、各对的核心及整进程时间比。运行目录须为新目录。计时有波动，在安静的同一台机器上执行并保留每对结果。
+
+```bash
+python3 benchmarks/compare_builds.py --reference "$REFERENCE_MERGE" \
+  --candidate build/ggm_merge --shards "$SOURCES/source0.native" "$SOURCES/source1.native" \
+  --out runs/build-regression --pairs 5
+```
+
+参照提交为 `ccdaa2de1d4107fd312a2d32e233747286e443cc`。可以在单独的源码目录用相同的 CMake Release 选项编译该提交。默认 `paper` 的参数由 `MergeConfig` 统一定义；`round3` 和 `round6` 是构建预算消融。

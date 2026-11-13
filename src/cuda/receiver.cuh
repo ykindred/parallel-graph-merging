@@ -75,9 +75,11 @@ __global__ void reverse_queued(const char *a, const char *b, U ns, U n, int dim,
     for (int j = 0; j < count; ++j) {
         if (selected >= 64)
             break;
+        PruningCandidate candidate(point_vector(a, b, cand[j].id, ns, stride, offset), dim);
         int good = 1;
         for (int k = 0; k < selected; ++k) {
-            float d = all_distance(a, b, chosen[k].id, cand[j].id, ns, dim, stride, offset);
+            float d =
+                candidate.distance_to(point_vector(a, b, chosen[k].id, ns, stride, offset), dim);
             if (!threadIdx.x)
                 ++work;
             if (d < cand[j].d) {

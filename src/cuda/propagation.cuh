@@ -64,9 +64,20 @@ __global__ void propagate(const char *a, const char *b, U ns, int dim, int strid
         float d = 0;
         if (v != ~0u) {
             const float *x = (const float *)(b + size_t(v) * stride + offset);
-            for (int j = lane; j < dim; j += 8) {
-                float t = query[j] - x[j];
-                d += t * t;
+            if (dim == 128 || dim == 100) {
+#pragma unroll
+                for (int k = 0; k < 16; ++k) {
+                    int j = lane + k * 8;
+                    if (j < dim) {
+                        float t = query[j] - x[j];
+                        d += t * t;
+                    }
+                }
+            } else {
+                for (int j = lane; j < dim; j += 8) {
+                    float t = query[j] - x[j];
+                    d += t * t;
+                }
             }
         }
         for (int delta = 4; delta; delta /= 2)
@@ -83,12 +94,17 @@ __global__ void propagate(const char *a, const char *b, U ns, int dim, int strid
         d[j] = ds[tid * ITEMS + j];
         id[j] = ids[tid * ITEMS + j];
     }
-    if (!tid) {
-        Q count = 0;
-        for (int j = 0; j < END; ++j)
-            count += ids[j] != ~0u;
-        stats[u] = count;
-    }
+    unsigned valid = 0;
+    for (int j = 0; j < ITEMS; ++j)
+        valid += id[j] != ~0u;
+    for (int step = 16; step; step /= 2)
+        valid += __shfl_down_sync(0xffffffffu, valid, step);
+    __shared__ unsigned warp_counts[4];
+    if ((tid % 32) == 0)
+        warp_counts[tid / 32] = valid;
+    __syncthreads();
+    if (!tid)
+        stats[u] = warp_counts[0] + warp_counts[1] + warp_counts[2] + warp_counts[3];
     Sort(temp).Sort(d, id);
     __syncthreads();
     for (int j = 0; j < ITEMS; ++j) {
@@ -96,34 +112,55 @@ __global__ void propagate(const char *a, const char *b, U ns, int dim, int strid
         ids[tid * ITEMS + j] = id[j];
     }
     __syncthreads();
-    if (!tid) {
-        U k = 0, updated = 0, chosen[80];
-        size_t base = size_t(u) * out.pitch;
-        for (int z = 0; z < S && k < keep; ++z) {
-            U v = ids[z];
-            if (v == ~0u)
-                break;
-            bool seen = false;
-            for (int j = int(k) - 1; j >= 0 && ds[z] == out.d[base + j]; --j)
-                seen |= chosen[j] == v;
-            if (seen)
-                continue;
-            chosen[k] = v;
-            out.id[base + k] = v;
-            out.d[base + k] = ds[z];
-            if (k < K) {
-                for (int j = 0; j < K; ++j)
-                    if (own[j] == v && (mask & (1u << j)))
-                        updated |= 1u << k;
+    // Equal distances are contiguous after the stable sort. Duplicate IDs in
+    // a tie can be separated by other IDs, especially for identical vectors.
+    __shared__ unsigned width;
+    if (tid < 32) {
+        unsigned used = 0, flags_out = 0;
+        const size_t base = size_t(u) * out.pitch;
+        for (int start = 0; start < S && used < keep; start += 32) {
+            int slot = start + tid;
+            U v = ids[slot];
+            float dist = ds[slot];
+            bool fresh = v != ~0u;
+            if (fresh) {
+                for (int j = slot - 1; j >= 0 && ds[j] == dist; --j) {
+                    if (ids[j] == v) {
+                        fresh = false;
+                        break;
+                    }
+                }
             }
-            ++k;
+            unsigned bits = __ballot_sync(0xffffffffu, fresh);
+            unsigned pos = used + __popc(bits & ((1u << tid) - 1u));
+            unsigned bit = 0;
+            if (fresh && pos < keep) {
+                out.id[base + pos] = v;
+                out.d[base + pos] = dist;
+                if (pos < K) {
+                    for (int j = 0; j < K; ++j)
+                        if (own[j] == v && (mask & (1u << j)))
+                            bit = 1u << pos;
+                }
+            }
+            for (int delta = 16; delta; delta /= 2)
+                bit |= __shfl_down_sync(0xffffffffu, bit, delta);
+            flags_out |= bit;
+            used += __popc(bits);
+            if (__ballot_sync(0xffffffffu, v == ~0u))
+                break;
         }
-        out.w[u] = k;
-        nf[u] = updated;
-        for (U j = k; j < out.pitch; ++j) {
-            out.id[base + j] = ~0u;
-            out.d[base + j] = CUDART_INF_F;
+        if (!tid) {
+            width = min(used, U(keep));
+            out.w[u] = width;
+            nf[u] = flags_out;
         }
+    }
+    __syncthreads();
+    if (tid >= width && tid < out.pitch) {
+        size_t slot = size_t(u) * out.pitch + tid;
+        out.id[slot] = ~0u;
+        out.d[slot] = CUDART_INF_F;
     }
 }
 // Same coordinates use identical lane arithmetic in every round. Ties prefer the
