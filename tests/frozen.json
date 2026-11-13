@@ -1,0 +1,272 @@
+{
+  "sift100k": {
+    "base": {
+      "sha256": "7038ab90e0e013bf7207b269d019390561128e1907f0d5ad21cb72bfbb22d098",
+      "gemm_pairs": 16777216,
+      "propagation_distances": 25417892,
+      "forward_distances": 12485749,
+      "reverse_distances": 487353,
+      "output_edges": 2212556
+    },
+    "alpha": {
+      "sha256": "4d74cdc4ea338d27d1f8055b1ef923388c61f425dbfe6360465121144526c4e4",
+      "gemm_pairs": 16777216,
+      "propagation_distances": 25417892,
+      "forward_distances": 22739383,
+      "reverse_distances": 1575518,
+      "output_edges": 2845073
+    },
+    "source_sha": [
+      "f2d2a89768414699cc3c5aa67c2bc3699e54c1accb40ec6667cb774446c429d0",
+      "d721e46f8fe7cda3b1e10321799f41c81a17511af8ad78ada16eb14e8b88a74d"
+    ],
+    "archive_base_record_sha256": "140e6c6ce901ac5ff413d80b75d75361265b41881bbae1c1e3e6797f738ee15a",
+    "query": {
+      "efs": [
+        10,
+        16,
+        24,
+        32,
+        48,
+        72,
+        112
+      ],
+      "count": 941,
+      "work_sha256": "fe8c08d7ac55f35c52d2f91a856179072c36e1991a3c115599e9ead9c042a0dd",
+      "timed_digest": {
+        "10": "11686427922282892375",
+        "16": "819349369630184938",
+        "24": "16486258520981609800",
+        "32": "15056100590872747352",
+        "48": "8440256047443015102",
+        "72": "4813933095139646526",
+        "112": "2891962702160883443"
+      }
+    }
+  },
+  "glove100k": {
+    "base": {
+      "sha256": "f946fc57b310b02ea6692a917cd7dd1bf17da5b5ad5de11aa38a96b747f7622f",
+      "gemm_pairs": 16777216,
+      "propagation_distances": 32266083,
+      "forward_distances": 30274184,
+      "reverse_distances": 8362705,
+      "output_edges": 3984518
+    },
+    "alpha": {
+      "sha256": "25980f0dc43446082b9c01dc3a9f86964fe6f6f25d4f3ad3fc219bdd2cefba40",
+      "gemm_pairs": 16777216,
+      "propagation_distances": 32266083,
+      "forward_distances": 31528569,
+      "reverse_distances": 16898141,
+      "output_edges": 4232784
+    },
+    "source_sha": [
+      "c755c8ee8c53bb4e17783d4bfb1bea6ebdd969b88e80987f45246af60a68e670",
+      "e5107893778baa6811c4109c32a42a9da1f53164f73ea9cd1762bc24bda2b3b0"
+    ],
+    "archive_base_record_sha256": "704ddf03fbdfecf278338d3d74e8877a89fc9a0e2ffcb69ffeec0804461e65cd",
+    "query": {
+      "efs": [
+        32,
+        64,
+        96,
+        144,
+        224,
+        352,
+        576,
+        896
+      ],
+      "count": 1024,
+      "work_sha256": "a487d3e3b0f74a2918cb810fe6ea63ce1d577ddb8d3835589a923eee94092a71",
+      "timed_digest": {
+        "32": "7501025656648429230",
+        "64": "10642100608557956593",
+        "96": "2347397651212316763",
+        "144": "6163055427371315815",
+        "224": "5312760751585816609",
+        "352": "1568732450630568959",
+        "576": "14690919166979611577",
+        "896": "7777669274932157633"
+      }
+    }
+  },
+  "sift1m": {
+    "base": {
+      "sha256": "17c737384726f8cf7cf8b61c409ae3e3dabb85ba672adaa1b851033ea76f72f4",
+      "gemm_pairs": 134217728,
+      "propagation_distances": 276017890,
+      "forward_distances": 169596649,
+      "reverse_distances": 15442742,
+      "output_edges": 26798692
+    },
+    "alpha": {
+      "sha256": "1cfb96115ed6e85412436f9551f508ed319bd8fdca47567efcb59a46ae573673",
+      "gemm_pairs": 134217728,
+      "propagation_distances": 276017890,
+      "forward_distances": 274181017,
+      "reverse_distances": 42527168,
+      "output_edges": 32532320
+    },
+    "source_sha": [
+      "42f65f4faf8f38bbf082f42d3c8cc0633b05d97ae520af20c982c2d7a76e3508",
+      "7c5abe6d07a7a5bf75d9b23481175e7eab15268ab44468f0b7faab92fac4aff9"
+    ],
+    "archive_base_record_sha256": "751ea402dfe805b8946301b9c9d6fa7a46b20018d5c9624c915609b3a5b8293f",
+    "query": {
+      "efs": [
+        12,
+        24,
+        40,
+        64,
+        96,
+        144,
+        224
+      ],
+      "count": 941,
+      "work_sha256": "816016c650561ef47558b52b0c6aeb9abf24d8c004eb3abc806be55d295fabcf",
+      "timed_digest": {
+        "12": "9743730101052711112",
+        "24": "15352144512379153326",
+        "40": "9184635734674915958",
+        "64": "9985023035556720849",
+        "96": "9572287452482048696",
+        "144": "17557572412059853790",
+        "224": "6051458152440310594"
+      }
+    }
+  },
+  "glove-full": {
+    "base": {
+      "sha256": "4ea209fc984dfc9ecb8f815d41c10c9334d6677e15b976ba61a9eb89115a12b0",
+      "gemm_pairs": 268435456,
+      "propagation_distances": 381880307,
+      "forward_distances": 331273761,
+      "reverse_distances": 149858009,
+      "output_edges": 45917289
+    },
+    "alpha": {
+      "sha256": "7907e6e9a6a5e4710f9de98f74e9a8694bfa5c8ef7450713e35ae3bb94a6fad9",
+      "gemm_pairs": 268435456,
+      "propagation_distances": 381880307,
+      "forward_distances": 362627602,
+      "reverse_distances": 227563726,
+      "output_edges": 48903234
+    },
+    "source_sha": [
+      "5aa59d332c779796aed3efb89568f4aa6843eede3bf4603aeeb0bd558c193d16",
+      "fb546b512f2fd2f54c184420a95bedd5804d9c9d492c38ddb163e2b93fb41543"
+    ],
+    "archive_base_record_sha256": "9bae83470c6a8d3679d969658085ad4bfe46e338aac4f1efccc08bdd33e6a40d",
+    "query": {
+      "efs": [
+        64,
+        128,
+        192,
+        288,
+        448,
+        704,
+        1024,
+        1600,
+        2304
+      ],
+      "count": 1024,
+      "work_sha256": "f4e29700ece694aa379cd1bed9bbec61ee16c7ffcb29bfae0b32a7c4717cb994",
+      "timed_digest": {
+        "64": "6648819093953824394",
+        "128": "12678640852636123141",
+        "192": "16383244626074124108",
+        "288": "3310610343401170579",
+        "448": "17922230936400996010",
+        "704": "11897987653264529900",
+        "1024": "9009392526997251497",
+        "1600": "184203566183617518",
+        "2304": "9439514011946909077"
+      }
+    }
+  },
+  "sift100k-5x95": {
+    "base": {
+      "sha256": "e541bda07edf89d91c89c04845be6b76f886727a94c903dc71b984afc4a351a0",
+      "gemm_pairs": 16777216,
+      "propagation_distances": 2563312,
+      "forward_distances": 904505,
+      "reverse_distances": 62655,
+      "output_edges": 2507290
+    },
+    "source_sha": [
+      "374dad6dda6b9ff221ac5fe9d856e4327edbc1bebe7eb8e7de09154ad7b486b7",
+      "f2615879b14bbd4ea345401dee93caffd1a3644ea46155f09ce6968776a29fbd"
+    ],
+    "archive_base_record_sha256": "1a9fe9cac71006e5c3965856c0d86f8822bfcb30d0433450be9aa4760ea9040d",
+    "query": {
+      "efs": [
+        10,
+        16,
+        24,
+        32,
+        48,
+        72,
+        112
+      ],
+      "count": 941,
+      "work_sha256": "1a5dd6cc7415672d3703283082d7603705814b64702132d132e72a5ee47959bf",
+      "timed_digest": {
+        "10": "9962268059903815411",
+        "16": "16019475310356526943",
+        "24": "9961467921827924295",
+        "32": "15816626027788571318",
+        "48": "17215883816039711015",
+        "72": "12131485749566373610",
+        "112": "3072923149724262240"
+      }
+    }
+  },
+  "glove100k-5x95": {
+    "base": {
+      "sha256": "7da8d181734ce4954936da689e5072b6a0f507e7ddf9363d91b11c3a6a623dd6",
+      "gemm_pairs": 16777216,
+      "propagation_distances": 3245947,
+      "forward_distances": 2202213,
+      "reverse_distances": 2508010,
+      "output_edges": 4164802
+    },
+    "alpha": {
+      "sha256": "488cd293c9fb2e6eb03a82d5f8acee940c3eab79a47b4d295ba77614aa247cd6",
+      "gemm_pairs": 16777216,
+      "propagation_distances": 3245947,
+      "forward_distances": 3233392,
+      "reverse_distances": 4595517,
+      "output_edges": 4236470
+    },
+    "source_sha": [
+      "10c462c06d8af718474f864eebd3488d9913f813ae8f9f21328ae3e84b863d77",
+      "11a07ae24102e8d7b539a6a60fc93e07b74f43566f7e1d00a825b53066ef5dd1"
+    ],
+    "archive_base_record_sha256": "50a33b478a3358eed6f686fa2b9a38a0bb2aa0a2e96e72bc624d3926599334a6",
+    "query": {
+      "efs": [
+        32,
+        64,
+        96,
+        144,
+        224,
+        352,
+        576,
+        896
+      ],
+      "count": 1024,
+      "work_sha256": "d5488e7c757e9f7949fe3e7d3469397a6e826ec9edd2922ae66b9694efe3ef1b",
+      "timed_digest": {
+        "32": "17697055017153287456",
+        "64": "17490323606928588774",
+        "96": "5042774761993437111",
+        "144": "5356778566450509830",
+        "224": "2110149666637145646",
+        "352": "9190562206713973600",
+        "576": "4744877588387197144",
+        "896": "10080741220993278936"
+      }
+    }
+  }
+}

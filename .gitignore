@@ -1,0 +1,11 @@
+/build*/
+/runs/
+/data/
+/.cache/
+__pycache__/
+*.py[cod]
+*.native
+*.cgraph
+*.fvecs
+*.ivecs
+*.fbin

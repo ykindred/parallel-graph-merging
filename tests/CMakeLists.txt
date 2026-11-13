@@ -1,0 +1,8 @@
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+target_compile_definitions(ggm PRIVATE GGM_TEST_RECEIVERS)
+add_executable(ggm_test_receivers receiver_main.cpp)
+target_link_libraries(ggm_test_receivers PRIVATE ggm)
+add_test(NAME receiver_capacity_and_fallback COMMAND ggm_test_receivers)
+add_executable(ggm_test_api api.cpp)
+target_link_libraries(ggm_test_api PRIVATE ggm)
+add_test(NAME independent_end_to_end COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/end_to_end.py ${PROJECT_BINARY_DIR} $<TARGET_FILE:ggm_test_api>)

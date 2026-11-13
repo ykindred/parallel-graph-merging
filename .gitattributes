@@ -1,0 +1,3 @@
+# Preserve upstream bytes, including original line endings.
+third_party/** -text -whitespace
+baselines/pipnn/LICENSE.upstream -text -whitespace

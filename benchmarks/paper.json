@@ -1,0 +1,258 @@
+{
+  "targets": [
+    0.9,
+    0.95,
+    0.98,
+    0.99
+  ],
+  "cases": {
+    "demo": {
+      "source_seed": 11,
+      "efs": [
+        10,
+        16,
+        24,
+        32,
+        48,
+        72,
+        112
+      ]
+    },
+    "sift100k": {
+      "sizes": [
+        50000,
+        50000
+      ],
+      "dimension": 128,
+      "partition": "random",
+      "partition_seed": 11,
+      "source_seed": 11,
+      "efs": [
+        10,
+        16,
+        24,
+        32,
+        48,
+        72,
+        112
+      ],
+      "base_sha": "8093a21e8c4dde9c697279b5f838f0a1d9fb6ceeaa0d33c82b84b73e6ea6532c",
+      "source_sha": [
+        "f2d2a89768414699cc3c5aa67c2bc3699e54c1accb40ec6667cb774446c429d0",
+        "d721e46f8fe7cda3b1e10321799f41c81a17511af8ad78ada16eb14e8b88a74d"
+      ]
+    },
+    "glove100k": {
+      "sizes": [
+        50000,
+        50000
+      ],
+      "dimension": 100,
+      "partition": "random",
+      "partition_seed": 11,
+      "source_seed": 11,
+      "efs": [
+        32,
+        64,
+        96,
+        144,
+        224,
+        352,
+        576,
+        896
+      ],
+      "base_sha": "91a9043699bc3dfa2b778732f39c4f390aecc61a7debfc6bf912a910b9bf89d4",
+      "source_sha": [
+        "c755c8ee8c53bb4e17783d4bfb1bea6ebdd969b88e80987f45246af60a68e670",
+        "e5107893778baa6811c4109c32a42a9da1f53164f73ea9cd1762bc24bda2b3b0"
+      ]
+    },
+    "sift1m": {
+      "sizes": [
+        500000,
+        500000
+      ],
+      "dimension": 128,
+      "partition": "random equal halves",
+      "partition_seed": 43,
+      "source_seed": 43,
+      "efs": [
+        12,
+        24,
+        40,
+        64,
+        96,
+        144,
+        224
+      ],
+      "base_sha": "beda41ab39e2ec2d696832942bf7b057c0770dba07b250d958fe2af7a02667cf",
+      "source_sha": [
+        "42f65f4faf8f38bbf082f42d3c8cc0633b05d97ae520af20c982c2d7a76e3508",
+        "7c5abe6d07a7a5bf75d9b23481175e7eab15268ab44468f0b7faab92fac4aff9"
+      ]
+    },
+    "glove-full": {
+      "sizes": [
+        591757,
+        591757
+      ],
+      "dimension": 100,
+      "partition": "random",
+      "partition_seed": 29,
+      "source_seed": 29,
+      "efs": [
+        64,
+        128,
+        192,
+        288,
+        448,
+        704,
+        1024,
+        1600,
+        2304
+      ],
+      "base_sha": "a1c9b5a5aaa2b3c88462821baeaa23a12425bc6d9da7ab0cdffcffd1db46dab2",
+      "source_sha": [
+        "5aa59d332c779796aed3efb89568f4aa6843eede3bf4603aeeb0bd558c193d16",
+        "fb546b512f2fd2f54c184420a95bedd5804d9c9d492c38ddb163e2b93fb41543"
+      ]
+    },
+    "sift100k-5x95": {
+      "sizes": [
+        5000,
+        95000
+      ],
+      "dimension": 128,
+      "partition": "same frozen SIFT100K permutation; boundary at 5000",
+      "partition_seed": 11,
+      "source_seed": 11,
+      "efs": [
+        10,
+        16,
+        24,
+        32,
+        48,
+        72,
+        112
+      ],
+      "base_sha": "8093a21e8c4dde9c697279b5f838f0a1d9fb6ceeaa0d33c82b84b73e6ea6532c",
+      "source_sha": [
+        "374dad6dda6b9ff221ac5fe9d856e4327edbc1bebe7eb8e7de09154ad7b486b7",
+        "f2615879b14bbd4ea345401dee93caffd1a3644ea46155f09ce6968776a29fbd"
+      ]
+    },
+    "glove100k-5x95": {
+      "sizes": [
+        5000,
+        95000
+      ],
+      "dimension": 100,
+      "partition": "same s11 permutation, cut at 5000",
+      "partition_seed": 11,
+      "source_seed": 11,
+      "efs": [
+        32,
+        64,
+        96,
+        144,
+        224,
+        352,
+        576,
+        896
+      ],
+      "base_sha": "91a9043699bc3dfa2b778732f39c4f390aecc61a7debfc6bf912a910b9bf89d4",
+      "source_sha": [
+        "10c462c06d8af718474f864eebd3488d9913f813ae8f9f21328ae3e84b863d77",
+        "11a07ae24102e8d7b539a6a60fc93e07b74f43566f7e1d00a825b53066ef5dd1"
+      ]
+    }
+  },
+  "methods": {
+    "paper": {
+      "method": "paper"
+    },
+    "rnsm-gpu": {
+      "method": "rnsm-gpu"
+    },
+    "rnsm-cpu": {
+      "method": "rnsm-cpu"
+    },
+    "fgim": {
+      "method": "fgim"
+    },
+    "hnsw-merger": {
+      "method": "hnsw-merger"
+    },
+    "incremental": {
+      "method": "incremental"
+    },
+    "full-rebuild": {
+      "method": "full-rebuild"
+    },
+    "pipnn": {
+      "method": "pipnn"
+    },
+    "leaf256": {
+      "method": "paper",
+      "options": {
+        "leaf": 256
+      }
+    },
+    "two-trees": {
+      "method": "paper",
+      "options": {
+        "trees": 2
+      }
+    },
+    "init-only": {
+      "method": "paper",
+      "options": {
+        "rounds": 0
+      }
+    },
+    "round2": {
+      "method": "paper",
+      "options": {
+        "rounds": 2
+      }
+    },
+    "round6": {
+      "method": "paper",
+      "options": {
+        "rounds": 6
+      }
+    },
+    "only-b": {
+      "method": "paper",
+      "options": {
+        "source-neighbors": 0
+      }
+    },
+    "relaxed": {
+      "method": "paper",
+      "options": {
+        "pruning": "relaxed",
+        "alpha": 1.15
+      }
+    },
+    "dense": {
+      "method": "paper",
+      "options": {
+        "receiver": "dense"
+      }
+    },
+    "sparse": {
+      "method": "paper",
+      "options": {
+        "receiver": "sparse"
+      }
+    },
+    "original-receiver": {
+      "method": "paper",
+      "options": {
+        "receiver": "dense",
+        "overflow-only": 0
+      }
+    }
+  }
+}
