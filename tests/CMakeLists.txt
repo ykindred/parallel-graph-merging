@@ -6,3 +6,7 @@ add_test(NAME receiver_capacity_and_fallback COMMAND ggm_test_receivers)
 add_executable(ggm_test_api api.cpp)
 target_link_libraries(ggm_test_api PRIVATE ggm)
 add_test(NAME independent_end_to_end COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/end_to_end.py ${PROJECT_BINARY_DIR} $<TARGET_FILE:ggm_test_api>)
+
+if(GGM_BASELINES)
+  add_test(NAME bundled_baseline_adapters COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/baselines.py ${PROJECT_BINARY_DIR})
+endif()
