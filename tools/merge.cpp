@@ -22,15 +22,16 @@ int main(int argc, char **argv) {
                 "usage: ggm_merge FIRST.native SECOND.native OUTPUT.native [--rounds N --trees N "
                 "--leaf N --threads N --seed N --source-neighbors N --target-expansions N "
                 "--pruning geometric|relaxed --alpha X --receiver auto|dense|sparse "
-                "--overflow-only 0|1]");
+                "--overflow-only 0|1 --no-save 0|1]");
         auto same = [](auto a, auto b) {
-            return std::filesystem::weakly_canonical(a) == std::filesystem::weakly_canonical(b) ||
-                   (std::filesystem::exists(b) && std::filesystem::equivalent(a, b));
+            if (std::filesystem::exists(b)) return std::filesystem::equivalent(a, b);
+            return std::filesystem::weakly_canonical(a) == std::filesystem::weakly_canonical(b);
         };
         if (same(argv[1], argv[3]) || same(argv[2], argv[3]))
             throw std::invalid_argument("output aliases an input");
         ggm::MergeConfig c;
         std::string receiver = "auto", pruning = "geometric";
+        bool no_save = false;
         for (int i = 4; i < argc; i += 2) {
             std::string k = argv[i];
             if (i + 1 == argc)
@@ -44,6 +45,8 @@ int main(int argc, char **argv) {
                 c.leaf_size = number<int>(v);
             else if (k == "--threads")
                 c.threads = number<int>(v);
+            else if (k == "--no-save" && (v == "0" || v == "1"))
+                no_save = v == "1";
             else if (k == "--seed")
                 c.seed = number<unsigned>(v);
             else if (k == "--source-neighbors")
@@ -83,14 +86,22 @@ int main(int argc, char **argv) {
         auto warm = ggm::now() - t;
         auto r = ggm::merge(first, second, c);
         t = ggm::now();
-        r.index.save(argv[3]);
+        if (!no_save) r.index.save(argv[3]);
         auto write = ggm::now() - t;
         auto &s = r.stats;
         rusage ru{};
         getrusage(RUSAGE_SELF, &ru);
+        const char* algorithm = "gpu-graph-merge";
+#ifdef GGM_CPU_BACKEND
+        algorithm = "cpu-graph-merge";
+#endif
         std::cout << std::setprecision(12)
-                  << "{\"algorithm\":\"gpu-graph-merge\",\"active\":8,\"history\":40,\"forward_"
+                  << "{\"algorithm\":\"" << algorithm << "\",\"active\":8,\"history\":40,\"forward_"
                      "capacity\":32,\"capacity\":64"
+#ifdef GGM_CPU_BACKEND
+                  << ",\"algorithm_seconds\":" << s.algorithm_seconds << ",\"cleanup_seconds\":" << s.cleanup_seconds
+                  << ",\"propagation_proposals\":" << s.propagation_proposals << ",\"propagation_unique\":" << s.propagation_unique << ",\"propagation_cache_hits\":" << s.propagation_cache_hits
+#endif
                   << ",\"rounds\":" << c.rounds << ",\"leaf\":" << c.leaf_size
                   << ",\"trees\":" << c.trees << ",\"source_neighbors\":" << c.source_neighbors
                   << ",\"target_expansions\":" << c.target_expansions

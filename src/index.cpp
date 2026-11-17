@@ -1,3 +1,6 @@
+#ifdef GGM_CPU_BACKEND
+#include <parlay/parallel.h>
+#endif
 #include "internal.hpp"
 #include <algorithm>
 #include <array>
@@ -7,6 +10,8 @@
 #include <limits>
 #include <system_error>
 #include <fcntl.h>
+#include <cstdlib>
+#include <sys/vfs.h>
 #include <unistd.h>
 
 namespace ggm {
@@ -197,24 +202,54 @@ void IndexBuilder::apply(Index &out, const SelectedRows &selected, unsigned na, 
     auto external = [&](unsigned id) {
         return !reversed ? id : id < na ? out.size() - na + id : id - na;
     };
-    const unsigned rows = selected.records.size() / 65;
-    int64_t delta = 0;
-#pragma omp parallel for num_threads(threads) schedule(static) reduction(+ : delta)
-    for (unsigned slot = 0; slot < rows; ++slot) {
+    const unsigned rows = selected.record_size() / 65;
+    const unsigned* selected_data=selected.record_data();
+    int64_t delta=0;
+    auto apply_row=[&](unsigned slot)->int64_t {
         unsigned u = selected.labels.empty() || slot < na ? slot : selected.labels[slot - na];
-        const unsigned *input = selected.records.data() + size_t(slot) * 65;
+        const unsigned *input = selected_data + size_t(slot) * 65;
         auto *dst =
             reinterpret_cast<unsigned *>(out.rows_.data() + size_t(external(u)) * out.stride());
-        delta += int64_t(input[0]) - dst[0];
+        int64_t difference=int64_t(input[0])-dst[0];
         dst[0] = input[0];
         for (unsigned j = 0; j < input[0]; ++j)
             dst[j + 1] = external(input[j + 1]);
         std::fill(dst + 1 + input[0], dst + 65, 0u);
-    }
+        return difference;
+    };
+#ifdef GGM_CPU_BACKEND
+    struct alignas(64) Counter {int64_t value=0;};
+    std::vector<Counter> counters(parlay::num_workers());
+    parlay::parallel_for(0,rows,[&](size_t slot){counters[parlay::worker_id()].value+=apply_row(slot);},256);
+    for(auto c:counters)delta+=c.value;
+#else
+#pragma omp parallel for num_threads(threads) schedule(static) reduction(+:delta)
+    for(unsigned slot=0;slot<rows;slot++)delta+=apply_row(slot);
+#endif
     edges = uint64_t(int64_t(edges) + delta);
 }
 void Index::save(const std::filesystem::path &path) const {
     require(count_ > 0, "empty index");
+    if (std::getenv("GGM_RAM_ONLY")) {
+        int fd=::open(path.c_str(),O_WRONLY|O_CLOEXEC);
+        if(fd<0)throw std::system_error(errno,std::generic_category(),"open RAM index");
+        try {
+            struct statfs fs{};
+            require(fstatfs(fd,&fs)==0 && fs.f_type==0x01021994,"RAM-only output must be tmpfs/memfd");
+            if(ftruncate(fd,0))throw std::system_error(errno,std::generic_category(),"truncate RAM index");
+            for(const auto*buf:{&header_,&rows_,&upper_}) {
+                size_t pos=0;
+                while(pos<buf->size()) {
+                    auto n=::write(fd,buf->data()+pos,std::min<size_t>(buf->size()-pos,1u<<28));
+                    if(n<0&&errno==EINTR)continue;
+                    if(n<=0)throw std::system_error(errno,std::generic_category(),"write RAM index");
+                    pos+=n;
+                }
+            }
+            ::close(fd);
+        } catch(...) {::close(fd);throw;}
+        return;
+    }
     // Stage the complete file next to its destination and publish atomically.
     std::string name = path.string() + ".tmp.XXXXXX";
     int fd = mkstemp(name.data());

@@ -34,6 +34,9 @@ MergeResult merge(const Index &first, const Index &second, const MergeConfig &c)
     st.materialize_seconds = now() - t;
     st.stage3_seconds += st.materialize_seconds;
     st.core_seconds = now() - start;
+#ifdef GGM_CPU_BACKEND
+    st.algorithm_seconds = st.stage1_seconds + st.stage2_seconds + st.stage3_seconds - st.cleanup_seconds - st.materialize_seconds;
+#endif
     return r;
 }
 } // namespace ggm

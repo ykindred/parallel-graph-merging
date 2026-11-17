@@ -64,3 +64,22 @@ python3 benchmarks/plot.py runs/comparison runs/comparison/recall-qps.png
 默认构建包含 FGIM、HNSW-Merger、CPU/GPU RNSM、HNSW 增量插入和全量重建适配器。PiPNN 全量构建使用单独编译的官方实现，可通过 `--pipnn-builder` 接入。正式数据集和索引由调用者提供。[Baseline 来源与实测状态](baselines/README.md) · [迁移和验收](docs/migration.md)
 
 论文题名、作者和引用信息待定。第三方代码保留各自的许可文件；本项目新增代码的发布许可待作者确定。
+
+### CPU build
+
+The CPU implementation preserves the validated synchronous propagation and
+overflow-only receiver rules,
+uses RP leaf tasks without changing query order, separates candidate generation
+from distance evaluation, and initializes only valid SelectedRows prefixes.
+On Linux with GCC/Clang, an AVX2 CPU, OpenMP and OpenBLAS installed:
+
+```sh
+cmake -S . -B build-cpu -DCMAKE_BUILD_TYPE=Release -DGGM_ENABLE_CUDA=OFF -DGGM_BASELINES=OFF
+cmake --build build-cpu --target ggm_merge_cpu -j8
+```
+
+CMake fetches pinned Parlay and Highway revisions. The CPU CLI uses the same
+native input/output format; `--no-save 1` skips output serialization. `algorithm_seconds`
+excludes input loading/packing, native output copying/materialization and workspace
+cleanup; `core_seconds` retains the broader API scope. Validation-only builds can
+compare each round against a RAM reference trace; see `tests/cpu_equivalence.py`.

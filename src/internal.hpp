@@ -1,6 +1,7 @@
 #pragma once
 #include "ggm/merge.hpp"
 #include <ctime>
+#include <memory>
 #include <stdexcept>
 namespace ggm {
 inline double now() {
@@ -11,6 +12,11 @@ inline double now() {
 }
 struct SelectedRows {
     std::vector<unsigned> records, labels;
+    std::unique_ptr<unsigned[]> uninitialized_records;
+    size_t uninitialized_size=0;
+    const unsigned* record_data() const { return uninitialized_records ? uninitialized_records.get() : records.data(); }
+    unsigned* record_data() { return uninitialized_records ? uninitialized_records.get() : records.data(); }
+    size_t record_size() const { return uninitialized_records ? uninitialized_size : records.size(); }
 };
 SelectedRows gpu_select(const Index &active, const Index &target, const MergeConfig &,
                         BuildStats &);
