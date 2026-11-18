@@ -67,10 +67,17 @@ python3 benchmarks/plot.py runs/comparison runs/comparison/recall-qps.png
 
 ### CPU build
 
-The CPU implementation preserves the validated synchronous propagation and
-overflow-only receiver rules,
-uses RP leaf tasks without changing query order, separates candidate generation
-from distance evaluation, and initializes only valid SelectedRows prefixes.
+The CPU merge uses FP32 vectors and distances and 32-bit node IDs. RP leaves
+retain the original query and tie order. In each synchronous round a fixed A
+neighbor receives the sender's newly active IDs. Once a candidate has left the
+exact Top-8 its rank cannot improve against the cumulative history. The first
+round sends every GEMM seed and recomputes its propagation distance.
+
+The CLI reuses owned native records for history and reverse nominations, spilling
+only the entries that do not fit in the unused adjacency slots. It immediately
+passes each query's final Top-40 into forward pruning. Both temporary vector
+layout conversions are included in the merge time. The read-only library API
+returns a separately owned index.
 On Linux with GCC/Clang, an AVX2 CPU, OpenMP and OpenBLAS installed:
 
 ```sh

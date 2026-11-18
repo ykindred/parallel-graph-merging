@@ -20,9 +20,9 @@ class MemoryFiles:
     def __enter__(self):return self
     def __exit__(self,*args):self.close()
 
-def native(path,vectors):
+def native(path,vectors,*,relabel=False,upper=False):
     n,dim=vectors.shape;stride=268+dim*4;label=260+dim*4
-    header=struct.pack('<6QiI3QdQ',0,n,n,stride,label,260,0,0,32,64,32,1/math.log(32),200)
+    header=struct.pack('<6QiI3QdQ',0,n,n,stride,label,260,int(upper),0,32,64,32,1/math.log(32),200)
     rows=np.zeros((n,stride),np.uint8)
     distance=np.maximum(0,(vectors*vectors).sum(1)[:,None]+(vectors*vectors).sum(1)[None,:]-2*(vectors@vectors.T))
     np.fill_diagonal(distance,np.inf);k=min(n-1,64)
@@ -31,8 +31,11 @@ def native(path,vectors):
         rows[i,:4]=np.frombuffer(struct.pack('<I',k),np.uint8)
         rows[i,4:4+4*k]=neighbors[i].view(np.uint8)
         rows[i,260:label]=vectors[i].view(np.uint8)
-        rows[i,label:label+8]=np.frombuffer(struct.pack('<Q',i),np.uint8)
-    with path.open('wb') as f:f.write(header);rows.tofile(f);np.zeros(n,'<u4').tofile(f)
+        rows[i,label:label+8]=np.frombuffer(struct.pack('<Q',n-1-i if relabel else i),np.uint8)
+    with path.open('wb') as f:
+        f.write(header);rows.tofile(f)
+        if upper:f.write(struct.pack('<I',132)+bytes(132))
+        np.zeros(n-int(upper),'<u4').tofile(f)
 
 def run(binary,first,second,out,options,env=None):
     args=[str(binary),str(first),str(second),str(out),*map(str,options)]
@@ -62,7 +65,14 @@ def compare(ram,first,second,reference,candidate,validator,options,tag,reference
     production=run(candidate,first,second,out,options)
     assert identical(ref,checked) and identical(ref,out),'native records differ'
     for key in COUNTERS:
-        assert diagnostic[key]==baseline[key]==production[key],key
+        assert diagnostic[key]==production[key],key
+        if key in ('gemm_pairs','forward_distances','reverse_distances','output_edges'):
+            assert baseline[key]==production[key],key
+    for result in (baseline,production):
+        assert result['propagation_unique']==result['propagation_distances']+result['propagation_cache_hits']
+        assert result['propagation_unique']<=result['propagation_proposals']
+    for key in ('propagation_proposals','propagation_unique','propagation_distances'):
+        assert production[key]<=baseline[key],key
     for p in [ref,trace,out,checked]:
         p.unlink();os.close(ram.fds.pop(p))
     return production
@@ -79,13 +89,23 @@ def main():
            (256,384,128,True,['--receiver','dense','--trees',2,'--leaf',256]),
            (256,384,96,False,['--rounds',0]),(256,384,96,False,['--source-neighbors',0]),
            (256,384,96,False,['--target-expansions',0,'--pruning','relaxed']),
-           (12,16,96,False,[])]
+           (12,16,96,False,[]),
+           (12,384,7,False,['--rounds',0,'--receiver','sparse']),
+           (384,12,7,False,['--rounds',0,'--receiver','sparse']),
+           (63,129,96,False,['--rounds',32]),
+           (65,127,128,False,['--rounds',8,'--trees',2])]
     with MemoryFiles() as ram:
         for i,(na,nb,dim,cosine,extra) in enumerate(cases):
             v=rng.standard_normal((na+nb,dim),dtype=np.float32);v[1]=v[0];v[na+3]=v[0]
+            # Saturated ties stress stable history merging; sizes straddle layout blocks.
+            if i==9:v.fill(0)
+            if i==10:v=np.rint(v).astype(np.float32)
             if cosine:v/=np.linalg.norm(v,axis=1,keepdims=True)
-            first=ram.pin(f'A{i}.native');second=ram.pin(f'B{i}.native');native(first,v[:na]);native(second,v[na:])
+            first=ram.pin(f'A{i}.native');second=ram.pin(f'B{i}.native')
+            # Exercise entry/label remapping and untouched target rows in both shard orders.
+            native(first,v[:na],relabel=i>=7)
+            native(second,v[na:],relabel=i>=7,upper=i>=7)
             r=compare(ram,first,second,a.reference,a.candidate,a.validate,['--threads',a.threads,*extra],str(i),legacy_reference=a.legacy_reference)
             print(json.dumps(dict(case=i,dimension=dim,equal=True,distances=r['propagation_distances'])),flush=True)
-    print('All CPU round states, native records and work counts match; memory artifacts released.')
+    print('CPU round states and native records match; work accounting verified.')
 if __name__=='__main__':main()

@@ -84,11 +84,19 @@ int main(int argc, char **argv) {
         t = ggm::now();
         ggm::warm_up_gpu();
         auto warm = ggm::now() - t;
+        const unsigned n_first=first.size(),n_second=second.size(),dim=first.dimension();
+        const unsigned entry=first.max_level()>=second.max_level()?first.entry():n_first+second.entry();
+#ifdef GGM_CPU_BACKEND
+        double write=0;
+        std::filesystem::path output=argv[3];
+        auto s=ggm::merge_owned_to(std::move(first),std::move(second),c,no_save?nullptr:&output,write);
+#else
         auto r = ggm::merge(first, second, c);
         t = ggm::now();
         if (!no_save) r.index.save(argv[3]);
         auto write = ggm::now() - t;
         auto &s = r.stats;
+#endif
         rusage ru{};
         getrusage(RUSAGE_SELF, &ru);
         const char* algorithm = "gpu-graph-merge";
@@ -110,8 +118,8 @@ int main(int argc, char **argv) {
                   << (pruning == "geometric" ? 1.f : c.pruning.relaxed_squared_factor)
                   << ",\"receiver\":\"" << receiver
                   << "\",\"overflow_only\":" << (c.pruning.overflow_only ? "true" : "false")
-                  << ",\"n_first\":" << first.size() << ",\"n_second\":" << second.size()
-                  << ",\"dimension\":" << first.dimension() << ",\"entry\":" << r.index.entry()
+                  << ",\"n_first\":" << n_first << ",\"n_second\":" << n_second
+                  << ",\"dimension\":" << dim << ",\"entry\":" << entry
                   << ",\"read_seconds\":" << read << ",\"cuda_startup_seconds\":" << warm
                   << ",\"write_seconds\":" << write << ",\"peak_rss_kib\":"
                   << ru.ru_maxrss
