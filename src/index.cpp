@@ -1,3 +1,6 @@
+#ifdef GGM_CPU_BACKEND
+#include <parlay/parallel.h>
+#endif
 #include "internal.hpp"
 #include <algorithm>
 #include <array>
@@ -7,6 +10,9 @@
 #include <limits>
 #include <system_error>
 #include <fcntl.h>
+#include <cstdlib>
+#include <sys/vfs.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 namespace ggm {
@@ -160,7 +166,7 @@ const unsigned *Index::row(unsigned id) const {
 const float *Index::vector(unsigned id) const {
     return reinterpret_cast<const float *>(row(id) + 65);
 }
-Index IndexBuilder::initialize(const Index &first, const Index &second, uint64_t &edges) {
+Index IndexBuilder::flat_metadata(const Index &first, const Index &second) {
     Index out;
     out.count_ = first.size() + second.size();
     out.dimension_ = first.dimension();
@@ -171,12 +177,16 @@ Index IndexBuilder::initialize(const Index &first, const Index &second, uint64_t
              out.entry_, 32,         64,         32,           1.0 / std::log(32.0), 40};
     out.header_.resize(96);
     std::memcpy(out.header_.data(), &h, 96);
+    return out;
+}
+Index IndexBuilder::initialize(const Index &first, const Index &second, uint64_t &edges) {
+    Index out=flat_metadata(first,second);
+    out.upper_.resize(size_t(out.count_) * 4, 0);
     out.rows_.reserve(size_t(out.count_) * out.stride());
     for (const Index *input : {&first, &second}) {
         const char *base = input->records();
         out.rows_.insert(out.rows_.end(), base, base + size_t(input->size()) * out.stride());
     }
-    out.upper_.resize(size_t(out.count_) * 4, 0);
     for (unsigned u = 0; u < out.count_; ++u) {
         char *record = out.rows_.data() + size_t(u) * out.stride();
         auto *row = reinterpret_cast<unsigned *>(record);
@@ -188,54 +198,97 @@ Index IndexBuilder::initialize(const Index &first, const Index &second, uint64_t
                 row[j] += first.size();
         }
         uint64_t label = u;
-        std::memcpy(record + h.label, &label, sizeof(label));
+        std::memcpy(record + out.stride()-8, &label, sizeof(label));
     }
     return out;
 }
+unsigned* IndexBuilder::mutable_row(Index &out, unsigned id) {
+    return reinterpret_cast<unsigned *>(out.rows_.data()+size_t(id)*out.stride());
+}
+void IndexBuilder::write_row(unsigned *dst, const unsigned *input, unsigned na, unsigned n, bool reversed) {
+    dst[0] = input[0];
+    for (unsigned j = 0; j < input[0]; ++j)
+        dst[j + 1] = external(input[j + 1],na,n,reversed);
+    std::fill(dst + 1 + input[0], dst + 65, 0u);
+}
 void IndexBuilder::apply(Index &out, const SelectedRows &selected, unsigned na, bool reversed,
                          int threads, uint64_t &edges) {
-    auto external = [&](unsigned id) {
-        return !reversed ? id : id < na ? out.size() - na + id : id - na;
-    };
-    const unsigned rows = selected.records.size() / 65;
-    int64_t delta = 0;
-#pragma omp parallel for num_threads(threads) schedule(static) reduction(+ : delta)
-    for (unsigned slot = 0; slot < rows; ++slot) {
+    const unsigned rows = selected.record_size() / 65;
+    const unsigned* selected_data=selected.record_data();
+    int64_t delta=0;
+    auto apply_row=[&](unsigned slot)->int64_t {
         unsigned u = selected.labels.empty() || slot < na ? slot : selected.labels[slot - na];
-        const unsigned *input = selected.records.data() + size_t(slot) * 65;
-        auto *dst =
-            reinterpret_cast<unsigned *>(out.rows_.data() + size_t(external(u)) * out.stride());
-        delta += int64_t(input[0]) - dst[0];
-        dst[0] = input[0];
-        for (unsigned j = 0; j < input[0]; ++j)
-            dst[j + 1] = external(input[j + 1]);
-        std::fill(dst + 1 + input[0], dst + 65, 0u);
-    }
+        const unsigned *input = selected_data + size_t(slot) * 65;
+        auto *dst=mutable_row(out,external(u,na,out.size(),reversed));
+        int64_t delta=int64_t(input[0])-dst[0];
+        write_row(dst,input,na,out.size(),reversed);
+        return delta;
+    };
+#ifdef GGM_CPU_BACKEND
+    struct alignas(64) Counter {int64_t value=0;};
+    std::vector<Counter> counters(parlay::num_workers());
+    parlay::parallel_for(0,rows,[&](size_t slot){counters[parlay::worker_id()].value+=apply_row(slot);},256);
+    for(auto c:counters)delta+=c.value;
+#else
+#pragma omp parallel for num_threads(threads) schedule(static) reduction(+:delta)
+    for(unsigned slot=0;slot<rows;slot++)delta+=apply_row(slot);
+#endif
     edges = uint64_t(int64_t(edges) + delta);
 }
-void Index::save(const std::filesystem::path &path) const {
-    require(count_ > 0, "empty index");
+struct NativePart {
+    const std::vector<char>& bytes;
+    bool consumed = false;
+};
+static void write_parts(int fd, std::initializer_list<NativePart> parts, size_t zero_suffix) {
+    const auto page = static_cast<uintptr_t>(sysconf(_SC_PAGESIZE));
+    for (const auto &part : parts) {
+        const char *base = part.bytes.data();
+        size_t pos = 0;
+        const size_t chunk = part.consumed ? 16u << 20 : 1u << 28;
+        uintptr_t released = (reinterpret_cast<uintptr_t>(base) + page - 1) & ~(page - 1);
+        while (pos < part.bytes.size()) {
+            auto n = ::write(fd, base + pos, std::min(chunk, part.bytes.size() - pos));
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) throw std::system_error(errno, std::generic_category(), "write index");
+            pos += n;
+            if (part.consumed) {
+                // Only whole pages inside this exclusively owned, already emitted prefix.
+                uintptr_t end = reinterpret_cast<uintptr_t>(base + pos) & ~(page - 1);
+                if (end > released) {
+                    madvise(reinterpret_cast<void*>(released), end - released, MADV_DONTNEED);
+                    released = end;
+                }
+            }
+        }
+    }
+    // A flat HNSW index stores one zero-length upper-link list per node.
+    // The new file has been truncated, so extending its suffix supplies these zeros.
+    if (zero_suffix) {
+        off_t end=lseek(fd,0,SEEK_CUR);
+        if (end<0 || ftruncate(fd,end+static_cast<off_t>(zero_suffix)))
+            throw std::system_error(errno,std::generic_category(),"extend zero upper links");
+    }
+}
+static void save_buffers(const std::filesystem::path &path, std::initializer_list<NativePart> parts, size_t zero_suffix=0) {
+    if (std::getenv("GGM_RAM_ONLY")) {
+        int fd=::open(path.c_str(),O_WRONLY|O_CLOEXEC);
+        if(fd<0)throw std::system_error(errno,std::generic_category(),"open RAM index");
+        try {
+            struct statfs fs{};
+            require(fstatfs(fd,&fs)==0 && fs.f_type==0x01021994,"RAM-only output must be tmpfs/memfd");
+            if(ftruncate(fd,0))throw std::system_error(errno,std::generic_category(),"truncate RAM index");
+            write_parts(fd,parts,zero_suffix);
+            ::close(fd);
+        } catch(...) {::close(fd);throw;}
+        return;
+    }
     // Stage the complete file next to its destination and publish atomically.
     std::string name = path.string() + ".tmp.XXXXXX";
     int fd = mkstemp(name.data());
     if (fd < 0)
         throw std::system_error(errno, std::generic_category(), "create output");
     try {
-        auto write_all = [&](const std::vector<char> &buf) {
-            size_t pos = 0;
-            while (pos < buf.size()) {
-                auto n =
-                    ::write(fd, buf.data() + pos, std::min<size_t>(buf.size() - pos, 1u << 28));
-                if (n < 0 && errno == EINTR)
-                    continue;
-                if (n <= 0)
-                    throw std::system_error(errno, std::generic_category(), "write index");
-                pos += n;
-            }
-        };
-        write_all(header_);
-        write_all(rows_);
-        write_all(upper_);
+        write_parts(fd,parts,zero_suffix);
         if (fsync(fd))
             throw std::system_error(errno, std::generic_category(), "fsync");
         int rc = close(fd);
@@ -249,5 +302,13 @@ void Index::save(const std::filesystem::path &path) const {
         unlink(name.c_str());
         throw;
     }
+}
+void Index::save(const std::filesystem::path &path) const {
+    require(count_ > 0, "empty index");
+    save_buffers(path,{{header_},{rows_},{upper_}});
+}
+void IndexBuilder::save_shards(const Index &metadata,Index &first,Index &second,
+                               const std::filesystem::path &path) {
+    save_buffers(path,{{metadata.header_},{first.rows_,true},{second.rows_,true}},size_t(metadata.size())*sizeof(unsigned));
 }
 } // namespace ggm

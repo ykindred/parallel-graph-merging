@@ -59,6 +59,8 @@ struct MergeConfig {
     Pruning pruning;
 };
 struct BuildStats {
+    double algorithm_seconds = 0, cleanup_seconds = 0;
+    uint64_t propagation_proposals = 0, propagation_unique = 0, propagation_cache_hits = 0;
     double core_seconds = 0, initialize_seconds = 0, upload_seconds = 0, stage1_seconds = 0,
            stage2_seconds = 0, stage3_seconds = 0, materialize_seconds = 0;
     uint64_t gemm_pairs = 0, propagation_distances = 0, forward_distances = 0,

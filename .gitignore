@@ -9,3 +9,6 @@ __pycache__/
 *.fvecs
 *.ivecs
 *.fbin
+/logs/
+/.codex-history/
+/.remote-school/
