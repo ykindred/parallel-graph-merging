@@ -25,6 +25,8 @@ struct OutputShards { Index &first, &second; };
 #ifdef GGM_CPU_BACKEND
 BuildStats merge_owned_to(Index first, Index second, const MergeConfig &, const std::filesystem::path *output,
                           double &write_seconds);
+void cpu_multi_global(Index &, const std::vector<unsigned> &owner);
+void cpu_multi_refine(Index &);
 void cpu_merge(const Index &first, const Index &second, bool swapped, const MergeConfig &, MergeResult &, OutputShards *);
 #endif
 // Some reference graphs contain repeated arcs. A query visits each vertex once,
@@ -34,6 +36,9 @@ struct IndexReader {
 };
 struct IndexBuilder {
     static Index initialize(const Index &first, const Index &second, uint64_t &edges);
+    static void write_header(Index &);
+    static Index assemble_multi(const std::vector<Index> &, std::vector<unsigned> &owner);
+    static void build_multi_upper(Index &);
     static Index flat_metadata(const Index &, const Index &);
     static void save_shards(const Index &metadata, Index &first, Index &second,
                             const std::filesystem::path &);

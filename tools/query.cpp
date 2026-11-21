@@ -76,9 +76,10 @@ int main(int argc, char **argv) {
         // hnswlib.
         {
             auto meta = ggm::IndexReader::load(file, true);
-            if (meta.dimension() != q.width || meta.max_level() != 0 || meta.size() < 10 ||
-                (entry != UINT32_MAX && entry >= meta.size()))
-                throw std::invalid_argument("invalid flat index, dimension or entry");
+            if (meta.dimension() != q.width || meta.size() < 10)
+                throw std::invalid_argument("invalid query dimension or index size");
+            if (entry != UINT32_MAX && (meta.max_level() != 0 || entry >= meta.size()))
+                throw std::invalid_argument("entry override requires a valid ID in a flat index");
         }
         for (float x : q.data)
             if (!std::isfinite(x))

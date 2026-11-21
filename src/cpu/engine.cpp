@@ -1,5 +1,9 @@
 // CPU implementation of the existing synchronous RP-tree graph merge.
 #include "../internal.hpp"
+#include "ggm/multi.hpp"
+#include <parlay/primitives.h>
+#include <array>
+#include <functional>
 #include <parlay/parallel.h>
 #include <hwy/contrib/sort/vqsort.h>
 #include <cblas.h>
@@ -216,6 +220,8 @@ struct Context {
     Context(const Index& aa,const Index& bb,Index* owned_a,Index* owned_b):
         a(aa),b(bb),ns(a.size()),nb(b.size()),n(ns+nb),dim(a.dimension()),
         first_records(a,owned_a),second_records(b,owned_b),counts(parlay::num_workers()) {}
+    // The multigraph uses one global address space for both propagation views.
+    explicit Context(const Index& graph): Context(graph,graph,nullptr,nullptr) { n=ns; }
     const float* local_vec(const RecordLayout& records,U id) const { return records.vec(id); }
     const float* vec(U id) const {
         return id<ns?local_vec(first_records,id):local_vec(second_records,id-ns);
@@ -328,6 +334,49 @@ void project_subtree(Context& c,const MergeConfig& cfg,int tree,U level,U depth,
         project_subtree(c,cfg,tree,level+1,depth,2*group+1,current,keys,axis);
     }
 }
+void project_tree(Context& c,const MergeConfig& cfg,int tree,U depth,U* perm,Q* keys) {
+    if (!depth) parlay::parallel_for(0,c.n,[&](size_t i) { perm[i]=i; },4096);
+    for (U lev=0;lev<depth;lev++) {
+        U gcount=1u<<lev,seed=cfg.seed+tree*104729u+lev*7919u;
+        if (lev && gcount>=parlay::num_workers()) {
+            parlay::parallel_for(0,gcount,[&](size_t g) {
+                alignas(64) float axis[1024];
+                project_subtree(c,cfg,tree,lev,depth,g,perm,keys,axis);
+            },1);
+            break;
+        }
+        Buffer<float> axes(size_t(gcount)*c.dim);
+        parlay::parallel_for(0,gcount,[&](size_t g) {
+            U lo=(Q(g)*c.n+gcount-1)/gcount,hi=(Q(g+1)*c.n+gcount-1)/gcount;
+            U ia=lo+hash32(seed+g*17)%(hi-lo),ib=lo+hash32(seed+g*17+1)%(hi-lo);
+            if (ia==ib) ib=lo+(ib-lo+1)%(hi-lo);
+            auto va=c.vec(lev?perm[ia]:ia),vb=c.vec(lev?perm[ib]:ib);
+            for (int j=0;j<c.dim;j++) axes[g*c.dim+j]=va[j]-vb[j];
+        },1);
+        constexpr size_t tile=1024;
+        parlay::parallel_for(0,(size_t(c.n)+tile-1)/tile,[&](size_t task) {
+            U lo=U(task*tile),end=std::min<size_t>(lo+tile,c.n);
+            U g=Q(lo)*gcount/c.n;
+            while (lo<end) {
+                U hi=std::min<Q>(end,(Q(g+1)*c.n+gcount-1)/gcount);
+                auto axis=axes.p+size_t(g)*c.dim;
+                for (U pos=lo;pos<hi;pos++) {
+                    auto x=c.vec(lev?perm[pos]:pos);
+                    float projection=c.dim==96?project_fixed<96>(x,axis):
+                        c.dim==128?project_fixed<128>(x,axis):projected(x,axis,c.dim);
+                    keys[pos]=(Q(float_key(projection))<<32)|pos;
+                }
+                lo=hi; ++g;
+            }
+        },1);
+        parlay::parallel_for(0,gcount,[&](size_t g) {
+            U lo=(Q(g)*c.n+gcount-1)/gcount,hi=(Q(g+1)*c.n+gcount-1)/gcount;
+            hwy::VQSort(keys+lo,hi-lo,hwy::SortAscending());
+        },1);
+        if (lev) parlay::parallel_for(0,c.n,[&](size_t pos) { keys[pos]=perm[U(keys[pos])]; },4096);
+        parlay::parallel_for(0,c.n,[&](size_t pos) { perm[pos]=U(keys[pos]); },4096);
+    }
+}
 void initialize(Context& c,const MergeConfig& cfg,TailHistory& hist,BuildStats& st) {
     U groups=1,depth=0;
     while ((Q(c.n)+groups-1)/groups>U(cfg.leaf_size)) { groups*=2; depth++; }
@@ -335,47 +384,7 @@ void initialize(Context& c,const MergeConfig& cfg,TailHistory& hist,BuildStats& 
     parlay::parallel_for(0,c.ns,[&](size_t q) { hist.set_width(q,0); },1024);
     alignas(64) const float zeros[1024]{};
     for (int tree=0;tree<cfg.trees;tree++) {
-        if (!depth) parlay::parallel_for(0,c.n,[&](size_t i) { perm[i]=i; },4096);
-        for (U lev=0;lev<depth;lev++) {
-            U gcount=1u<<lev,seed=cfg.seed+tree*104729u+lev*7919u;
-            if (lev && gcount>=parlay::num_workers()) {
-                parlay::parallel_for(0,gcount,[&](size_t g) {
-                    alignas(64) float axis[1024];
-                    project_subtree(c,cfg,tree,lev,depth,g,perm.p,keys.p,axis);
-                },1);
-                break;
-            }
-            Buffer<float> axes(size_t(gcount)*c.dim);
-            parlay::parallel_for(0,gcount,[&](size_t g) {
-                U lo=(Q(g)*c.n+gcount-1)/gcount,hi=(Q(g+1)*c.n+gcount-1)/gcount;
-                U ia=lo+hash32(seed+g*17)%(hi-lo),ib=lo+hash32(seed+g*17+1)%(hi-lo);
-                if (ia==ib) ib=lo+(ib-lo+1)%(hi-lo);
-                auto va=c.vec(lev?perm[ia]:ia),vb=c.vec(lev?perm[ib]:ib);
-                for (int j=0;j<c.dim;j++) axes[g*c.dim+j]=va[j]-vb[j];
-            },1);
-            constexpr size_t tile=1024;
-            parlay::parallel_for(0,(size_t(c.n)+tile-1)/tile,[&](size_t task) {
-                U lo=U(task*tile),end=std::min<size_t>(lo+tile,c.n);
-                U g=Q(lo)*gcount/c.n;
-                while (lo<end) {
-                    U hi=std::min<Q>(end,(Q(g+1)*c.n+gcount-1)/gcount);
-                    auto axis=axes.p+size_t(g)*c.dim;
-                    for (U pos=lo;pos<hi;pos++) {
-                        auto x=c.vec(lev?perm[pos]:pos);
-                        float projection=c.dim==96?project_fixed<96>(x,axis):
-                            c.dim==128?project_fixed<128>(x,axis):projected(x,axis,c.dim);
-                        keys[pos]=(Q(float_key(projection))<<32)|pos;
-                    }
-                    lo=hi; ++g;
-                }
-            },1);
-            parlay::parallel_for(0,gcount,[&](size_t g) {
-                U lo=(Q(g)*c.n+gcount-1)/gcount,hi=(Q(g+1)*c.n+gcount-1)/gcount;
-                hwy::VQSort(keys.p+lo,hi-lo,hwy::SortAscending());
-            },1);
-            if (lev) parlay::parallel_for(0,c.n,[&](size_t pos) { keys[pos]=perm[U(keys[pos])]; },4096);
-            parlay::parallel_for(0,c.n,[&](size_t pos) { perm[pos]=U(keys[pos]); },4096);
-        }
+        project_tree(c,cfg,tree,depth,perm.p,keys.p);
         const bool last=tree+1==cfg.trees;
         if (last) c.leaf_ends.resize(groups);
         parlay::parallel_for(0,groups,[&](size_t g) {
@@ -844,5 +853,228 @@ void cpu_merge(const Index& first,const Index& second,bool swapped,const MergeCo
     }
     st.cleanup_seconds+=now()-cleanup;
     st.stage3_seconds=now()-stage3-st.initialize_seconds;
+}
+
+namespace {
+using ForwardRow = std::array<U, MergeConfig::forward_capacity + 1>;
+
+void multi_seeds(Context &c, const std::vector<U> &owner, const MergeConfig &cfg,
+                 TailHistory &hist) {
+    U leaves = 1, depth = 0;
+    while ((Q(c.n) + leaves - 1) / leaves > U(cfg.leaf_size)) {
+        leaves *= 2;
+        ++depth;
+    }
+    c.order.resize(c.n);
+    {
+        Buffer<Q> keys(c.n);
+        project_tree(c, cfg, 0, depth, c.order.data(), keys.p);
+    }
+    c.leaf_ends.resize(leaves);
+    parlay::parallel_for(
+        0, leaves,
+        [&](size_t leaf) {
+            const U lo = (Q(leaf) * c.n + leaves - 1) / leaves;
+            const U hi = (Q(leaf + 1) * c.n + leaves - 1) / leaves, count = hi - lo;
+            c.leaf_ends[leaf] = hi;
+            thread_local std::vector<float> vectors, gram, norm;
+            vectors.resize(size_t(count) * c.dim);
+            gram.resize(count * count);
+            norm.resize(count);
+            alignas(64) const float zeros[1024]{};
+            for (U j = 0; j < count; ++j) {
+                const float *v = c.vec(c.order[lo + j]);
+                std::copy_n(v, c.dim, vectors.data() + j * c.dim);
+                norm[j] = distance32(v, zeros, c.dim);
+            }
+            cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasTrans, count, count, c.dim, 1,
+                        vectors.data(), c.dim, vectors.data(), c.dim, 0, gram.data(), count);
+            for (U i = 0; i < count; ++i) {
+                const U u = c.order[lo + i];
+                Candidate candidates[256], chosen[8];
+                Q rank[256];
+                int n = 0;
+                for (U j = 0; j < count; ++j) {
+                    const U v = c.order[lo + j];
+                    if (owner[u] != owner[v])
+                        candidates[n++] = {
+                            std::max(0.f, (norm[i] + norm[j]) - 2 * gram[i * count + j]), v};
+                }
+                const int k = std::min(8, n);
+                if (k)
+                    top(candidates, n, k, rank, chosen);
+                Entry entries[8];
+                for (int j = 0; j < k; ++j)
+                    entries[j] = {chosen[j].d, chosen[j].id};
+                hist.transfer<true>(u, entries, k);
+                hist.set_width(u, k);
+            }
+        },
+        1);
+}
+
+void multi_forward(const Context &c, U u, const Entry *history, U width, float factor, bool overlap,
+                   ForwardRow &out) {
+    Entry candidates[MergeConfig::history + MergeConfig::final_capacity];
+    std::copy_n(history, width, candidates);
+    int n = width;
+    const U *old = c.row(u);
+    for (U j = 1; j <= old[0]; ++j) {
+        U v = old[j];
+        if (overlap && std::any_of(history, history + width, [v](Entry e) { return e.id == v; }))
+            continue;
+        candidates[n++] = {c.dist(u, v), v};
+    }
+    if (n < int(MergeConfig::forward_capacity)) {
+        emit(candidates, n, out.data());
+        return;
+    }
+    std::sort(candidates, candidates + n, geometry_less);
+    Entry chosen[MergeConfig::forward_capacity];
+    Q comparisons = 0;
+    int k =
+        prune_sorted(c, candidates, n, chosen, MergeConfig::forward_capacity, factor, comparisons);
+    emit(chosen, k, out.data());
+}
+
+void publish_multi(Index &graph, const Context &c, const std::vector<ForwardRow> &forward) {
+    // Each forward row is complete before any worker replaces the previous graph.
+    std::vector<size_t> offsets(c.n + 1);
+    for (U u = 0; u < c.n; ++u)
+        offsets[u + 1] = offsets[u] + forward[u][0];
+    std::vector<Q> reverse(offsets.back());
+    parlay::parallel_for(
+        0, c.n,
+        [&](size_t u) {
+            const auto &row = forward[u];
+            U *dst = IndexBuilder::mutable_row(graph, u);
+            std::copy_n(row.data(), row[0] + 1, dst);
+            std::fill(dst + row[0] + 1, dst + 65, 0u);
+            for (U j = 0; j < row[0]; ++j)
+                reverse[offsets[u] + j] = (Q(row[j + 1]) << 32) | u;
+        },
+        256);
+    parlay::sort_inplace(reverse);
+    parlay::parallel_for(
+        0, reverse.size(),
+        [&](size_t i) {
+            const U u = reverse[i] >> 32;
+            if (i && U(reverse[i - 1] >> 32) == u)
+                return;
+            U *dst = IndexBuilder::mutable_row(graph, u);
+            const U degree = dst[0];
+            thread_local std::vector<Entry> candidates;
+            candidates.clear();
+            for (U j = 1; j <= degree; ++j)
+                candidates.push_back({0, dst[j]});
+            do {
+                const U v = U(reverse[i++]);
+                if (std::find(dst + 1, dst + 1 + degree, v) == dst + 1 + degree)
+                    candidates.push_back({0, v});
+            } while (i < reverse.size() && U(reverse[i] >> 32) == u);
+            if (candidates.size() <= MergeConfig::final_capacity) {
+                for (size_t j = degree; j < candidates.size(); ++j)
+                    dst[j + 1] = candidates[j].id;
+                dst[0] = candidates.size();
+                return;
+            }
+            for (auto &e : candidates)
+                e.d = c.dist(u, e.id);
+            std::sort(candidates.begin(), candidates.end(), geometry_less);
+            Entry chosen[MergeConfig::final_capacity];
+            Q comparisons = 0;
+            const int k = prune_sorted(c, candidates.data(), candidates.size(), chosen,
+                                       MergeConfig::final_capacity, 1.f, comparisons);
+            emit(chosen, k, dst);
+            std::fill(dst + k + 1, dst + 65, 0u);
+        },
+        512);
+}
+struct alignas(64) BatchScratch {
+    using Item = std::pair<float, U>;
+    std::vector<U> seen;
+    std::vector<Item> pending, found;
+    U epoch = 0;
+};
+
+void multi_batch_forward(const Context &c, U u, BatchScratch &scratch, ForwardRow &out) {
+    auto &[seen, pending, found, epoch] = scratch;
+    if (seen.empty())
+        seen.resize(c.n);
+    // Per-pass storage visits at most INT32_MAX roots before it is released.
+    ++epoch;
+    pending.clear();
+    found.clear();
+    pending.emplace_back(0.f, u);
+    seen[u] = epoch;
+    const auto nearer = std::greater<BatchScratch::Item>{};
+    std::array<U, MultiMergeStats::batch_width> active;
+    for (U used = 0; used < MultiMergeStats::expansion_budget && !pending.empty();) {
+        const U count = std::min({MultiMergeStats::batch_width,
+                                  MultiMergeStats::expansion_budget - used, U(pending.size())});
+        // Choose the entire batch before its discoveries become eligible for expansion.
+        for (U j = 0; j < count; ++j) {
+            std::pop_heap(pending.begin(), pending.end(), nearer);
+            active[j] = pending.back().second;
+            pending.pop_back();
+        }
+        for (U i = 0; i < count; ++i) {
+            const U *row = c.row(active[i]);
+            for (U j = 1; j <= row[0]; ++j) {
+                const U v = row[j];
+                if (seen[v] == epoch)
+                    continue;
+                seen[v] = epoch;
+                found.emplace_back(c.dist(u, v), v);
+                pending.push_back(found.back());
+                std::push_heap(pending.begin(), pending.end(), nearer);
+            }
+        }
+        used += count;
+    }
+    const U k = std::min<size_t>(MergeConfig::history, found.size());
+    std::partial_sort(found.begin(), found.begin() + k, found.end());
+    Entry entries[MergeConfig::history];
+    for (U j = 0; j < k; ++j)
+        entries[j] = {found[j].first, found[j].second};
+    multi_forward(c, u, entries, k, 1.15f, true, out);
+}
+} // namespace
+
+void cpu_multi_global(Index &graph, const std::vector<U> &owner) {
+    // The source and target views use the same global IDs. All seed candidates
+    // are foreign to the source shard throughout propagation on the original rows.
+    Context c(graph);
+    std::vector<ForwardRow> forward(c.n);
+    {
+        MergeConfig cfg;
+        TailHistory history(c);
+        multi_seeds(c, owner, cfg, history);
+        BuildStats stats;
+        propagate(c, cfg, history, stats);
+        parlay::parallel_for(
+            0, c.n,
+            [&](size_t u) {
+                Entry entries[MergeConfig::history];
+                const auto width = history.width(u);
+                history.transfer<false>(u, entries, width);
+                multi_forward(c, u, entries, width, 1.f, false, forward[u]);
+            },
+            32);
+    }
+    publish_multi(graph, c, forward);
+}
+
+void cpu_multi_refine(Index &graph) {
+    Context c(graph);
+    std::vector<ForwardRow> forward(c.n);
+    {
+        std::vector<BatchScratch> workers(parlay::num_workers());
+        parlay::parallel_for(
+            0, c.n,
+            [&](size_t u) { multi_batch_forward(c, u, workers[parlay::worker_id()], forward[u]); },
+            24);
+    }
+    publish_multi(graph, c, forward);
 }
 } // namespace ggm

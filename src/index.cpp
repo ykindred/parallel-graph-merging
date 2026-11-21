@@ -173,11 +173,14 @@ Index IndexBuilder::flat_metadata(const Index &first, const Index &second) {
     out.entry_ =
         first.max_level() >= second.max_level() ? first.entry() : first.size() + second.entry();
     out.level_ = 0;
-    Header h{0,          out.count_, out.count_, out.stride(), out.stride() - 8u,    260, 0,
-             out.entry_, 32,         64,         32,           1.0 / std::log(32.0), 40};
-    out.header_.resize(96);
-    std::memcpy(out.header_.data(), &h, 96);
+    write_header(out);
     return out;
+}
+void IndexBuilder::write_header(Index &out) {
+    Header h{0, out.count_, out.count_, out.stride(), out.stride() - 8u, data_offset, out.level_,
+             out.entry_, 32, 64, 32, 1.0 / std::log(32.0), 40};
+    out.header_.resize(sizeof(h));
+    std::memcpy(out.header_.data(), &h, sizeof(h));
 }
 Index IndexBuilder::initialize(const Index &first, const Index &second, uint64_t &edges) {
     Index out=flat_metadata(first,second);

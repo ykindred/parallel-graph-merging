@@ -6,8 +6,8 @@
 
 namespace ggm {
 // LP64 little-endian hnswlib native format. Rows are bottom-level records with
-// embedded vectors and dense local IDs. Loading preserves upper-layer records; merge emits a single
-// level.
+// embedded vectors and dense local IDs. Loading preserves upper-layer records. The two-shard
+// merge emits a single level.
 class Index {
   public:
     static Index load(const std::filesystem::path &path);
