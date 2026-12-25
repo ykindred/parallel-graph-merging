@@ -1,0 +1,65 @@
+{
+  "cuvs_version": "26.10.0",
+  "cuvs_commit": "24ee1bf1cb17cad0ac611e39643af39ee1870124",
+  "wheels": [
+    {
+      "package": "libcuvs-cu12",
+      "version": "26.10.0",
+      "filename": "libcuvs_cu12-26.10.0-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/b5/70/f6978dcdbb37471ce794cadf2137e6c66ac03d2fe463eae407306a3ab371/libcuvs_cu12-26.10.0-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "3fc62c551bfc8d9995bf47718bd6afcc11b277b8fd70059ee8ec7a082d56dd79"
+    },
+    {
+      "package": "libkvikio-cu12",
+      "version": "26.10.0",
+      "filename": "libkvikio_cu12-26.10.0-py3-none-manylinux_2_28_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/ec/eb/546c97575faace3956f7221bec594cb43e26aa90517789eb267934f92989/libkvikio_cu12-26.10.0-py3-none-manylinux_2_28_x86_64.whl",
+      "sha256": "71a09abc50ac31f2a5184f061aa9a3937bc6a532f847469d9d6d45c027e88783"
+    },
+    {
+      "package": "libraft-cu12",
+      "version": "26.10.0",
+      "filename": "libraft_cu12-26.10.0-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/5d/f9/1b352777e9d42443d9534bf7fb8a8ac3b63740596a5b7e46667acf8d1f72/libraft_cu12-26.10.0-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "ff91304cca01b155940f4a8ef3b75bbf7d64f40dce2f0b2c897aa6f3e675b3c2"
+    },
+    {
+      "package": "librmm-cu12",
+      "version": "26.10.0",
+      "filename": "librmm_cu12-26.10.0-py3-none-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/93/29/596927f5c09c6fc6ae1724a37d98828e9708f2c8aef388cf67911478c5d1/librmm_cu12-26.10.0-py3-none-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "c4269c256b35364007c8c53c15060fd04c9762c488c943ea8ab7ede37234beaa"
+    },
+    {
+      "package": "nvidia-nvjitlink-cu12",
+      "version": "12.9.86",
+      "filename": "nvidia_nvjitlink_cu12-12.9.86-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/46/0c/c75bbfb967457a0b7670b8ad267bfc4fffdf341c074e0a80db06c24ccfd4/nvidia_nvjitlink_cu12-12.9.86-py3-none-manylinux2010_x86_64.manylinux_2_12_x86_64.whl",
+      "sha256": "e3f1171dbdc83c5932a45f0f4c99180a70de9bd2718c1ab77d14104f6d7147f9"
+    },
+    {
+      "package": "rapids-logger",
+      "version": "0.3.0",
+      "filename": "rapids_logger-0.3.0-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "url": "https://files.pythonhosted.org/packages/68/3a/78f6245eefe6654b7ec2c8e92f168ee63ec4cfb69c10c4ca71dbeffd9aff/rapids_logger-0.3.0-py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+      "sha256": "9d9094dd241c4e0f2d0c3bad448871e62f9b915e1ef65db41b0a1cf4473b1066"
+    }
+  ],
+  "dlpack": [
+    {
+      "path": "include/dlpack/dlpack.h",
+      "sha256": "2f755aa1df9855a1c8744d570bd87d7506d2f46493180a64701aac395d12e5d9",
+      "api_url": "https://api.github.com/repos/dmlc/dlpack/contents/include/dlpack/dlpack.h?ref=v1.2"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "3e8f6bc39276a586d60c8c5aaece2ff989262181cf2b3d2a128db58f97a9300c",
+      "api_url": "https://api.github.com/repos/dmlc/dlpack/contents/LICENSE?ref=v1.2"
+    }
+  ],
+  "ubuntu22_adapter_headers": {
+    "filename": "libstdc++-12-dev_12.3.0-1ubuntu1~22.04.3_amd64.deb",
+    "url": "https://archive.ubuntu.com/ubuntu/pool/universe/g/gcc-12/libstdc++-12-dev_12.3.0-1ubuntu1~22.04.3_amd64.deb",
+    "sha256": "250f538cb3a5dfbbb767e16cb3d840a2b113de1582bec155ea97600740a6ed1e"
+  }
+}

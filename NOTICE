@@ -1,0 +1,14 @@
+Third-party software
+
+The root MIT License applies to PGIM contributors' code. The following components retain their original licenses and copyright notices. The bundled source files include the adaptations used for this release.
+
+| Component | Version and use | Source and terms |
+|---|---|---|
+| FGIM | Adapted from `ac608609c77055c7cf258674a7cefac23ba464ff`. Input and output adapters and checked candidate bounds live in `baselines/adapters`. | [pg-fast-merging](https://github.com/Mingle-2012/pg-fast-merging) · [bundled license](third_party/fgim/LICENSE) |
+| HNSW-Merger | `88f6b7179f651cf5f284bd4e52249a4b1323b5af`. Native reference merging and dense label conversion. | [HNSWMerger](https://github.com/Kimchuls/HNSWMerger) · [bundled license](third_party/hnsw_merger/LICENSE) |
+| RNSM / RGTM | Author revision `854e68eb8065b2fc70dbade3384030fcf5808476`. Bundled HNSW data structures, online updates and weighted operation planner. Row-locking and diagnostics adaptations are visible in the included headers. | [hnsw-merge](https://github.com/JingLiuchang/hnsw-merge) · [bundled license](third_party/rgtm/LICENSE) |
+| PiPNN | `443a328dc71a3b7be753d52ca2b3c9a4ba77f3fd`. The in-memory adapter calls the author's implementation. | [PiPNN](https://github.com/ParAlg/PiPNN) · [upstream license](baselines/pipnn/LICENSE.upstream) · [dependency revisions](baselines/pipnn/versions.json) |
+| NSG and DiskANN | NSG `5ec8fadf6af71b6b48a486bbaa28c8b7cae34275` and diskannpy 0.7.0 supply the native input graphs. | [NSG](https://github.com/ZJULearning/nsg) · [DiskANN](https://github.com/microsoft/DiskANN) |
+| cuVS and RAPIDS dependencies | CUDA 12 cuVS 26.10.0, revision `24ee1bf1cb17cad0ac611e39643af39ee1870124`, provides native CAGRA, Fastener and the common query engine. Wheels and DLPack files are verified before use. | [cuVS](https://github.com/rapidsai/cuvs) · [download lock](cagra/dependencies.lock.json) |
+
+The CPU build fetches ParlayLib at `7cdb4cae8f020525f5eb4ad82e2565d1e38cfbc3` and Highway at `a3f6f68fcc368e5e3025ca25805eabda9d8a456f`. Their upstream licenses travel with the fetched sources. OpenBLAS, Eigen, Abseil, Boost and the CUDA runtime are external build or runtime dependencies. Dataset downloads retain their publishers' terms.

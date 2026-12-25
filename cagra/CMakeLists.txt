@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.22)
+project(pgim_cagra LANGUAGES CXX CUDA)
+option(GGM_FORMAL_DIAGNOSTICS "Collect stage events in separate diagnostic processes" OFF)
+if(GGM_FORMAL_DIAGNOSTICS)
+  add_compile_definitions(GGM_FORMAL_DIAGNOSTICS)
+endif()
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CUDA_STANDARD 17)
+find_package(CUDAToolkit REQUIRED)
+find_package(OpenMP REQUIRED COMPONENTS CXX)
+set(GGM_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
+set(CAGRA_DEPS "${GGM_ROOT}/.cache/cagra/deps" CACHE PATH "Isolated cuVS 26.10 dependencies")
+set(CAGRA_NCCL "" CACHE PATH "Existing NCCL library directory")
+add_library(pgim_cagra STATIC "${GGM_ROOT}/src/cagra/engine.cu")
+target_include_directories(pgim_cagra PUBLIC "${GGM_ROOT}/include")
+target_compile_options(pgim_cagra PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:--fmad=false;-lineinfo>)
+target_link_libraries(pgim_cagra PRIVATE CUDA::cublas CUDA::cudart)
+set_property(TARGET pgim_cagra PROPERTY CUDA_RUNTIME_LIBRARY Shared)
+
+add_executable(ggm_cagra "${GGM_ROOT}/tools/cagra_benchmark.cpp")
+target_include_directories(ggm_cagra PRIVATE "${CAGRA_DEPS}/libcuvs/include" "${CAGRA_DEPS}/dlpack/include")
+target_link_libraries(ggm_cagra PRIVATE pgim_cagra OpenMP::OpenMP_CXX CUDA::cudart "${CAGRA_DEPS}/libcuvs/lib64/libcuvs_c.so")
+target_link_options(ggm_cagra PRIVATE -Wl,--disable-new-dtags "-Wl,--export-dynamic-symbol=*has_enough_device_memory*")
+target_link_libraries(ggm_cagra PRIVATE ${CMAKE_DL_LIBS})
+set_target_properties(ggm_cagra PROPERTIES BUILD_RPATH "${CAGRA_DEPS}/libcuvs/lib64;${CAGRA_DEPS}/libkvikio/lib64;${CAGRA_DEPS}/librmm/lib64;${CAGRA_DEPS}/rapids_logger/lib64;${CAGRA_NCCL};${CAGRA_DEPS}/nvidia/nvjitlink/lib")
+
+# The workspace adapter uses the C++20 RAFT/RMM and matching CCCL headers from the wheel.
+add_library(cagra_workspace STATIC "${GGM_ROOT}/tools/cagra_workspace.cpp")
+set_property(TARGET cagra_workspace PROPERTY CXX_STANDARD 20)
+target_include_directories(cagra_workspace PRIVATE "${CAGRA_DEPS}/libraft/include/rapids"
+    "${CAGRA_DEPS}/libraft/include" "${CAGRA_DEPS}/librmm/include" "${CAGRA_DEPS}/rapids_logger/include")
+set(CAGRA_STDLIB_INCLUDE "" CACHE STRING "Optional C++20 libstdc++ include directories for the RAFT adapter")
+if(CAGRA_STDLIB_INCLUDE)
+    target_include_directories(cagra_workspace SYSTEM BEFORE PRIVATE ${CAGRA_STDLIB_INCLUDE})
+endif()
+target_link_libraries(cagra_workspace PRIVATE CUDA::cudart "${CAGRA_DEPS}/librmm/lib64/librmm.so"
+    "${CAGRA_DEPS}/rapids_logger/lib64/librapids_logger.so")
+target_link_libraries(ggm_cagra PRIVATE cagra_workspace)
+include(CTest)
+if(BUILD_TESTING)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME cagra_query_original_labels COMMAND ${Python3_EXECUTABLE}
+        "${GGM_ROOT}/tests/cagra_query_panel.py" $<TARGET_FILE:ggm_cagra>)
+
+endif()
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/ExperimentBinary.cmake")
+pgim_record_binaries()

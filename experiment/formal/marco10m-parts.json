@@ -1,0 +1,32 @@
+[
+  [
+    "passages_npy/msmarco_v2.1_doc_segmented_00.npy",
+    "9c68e79b7bd10ff7a45271764450521b11ee7b3f3743f2b1504c4c5b9288cf54",
+    1760180
+  ],
+  [
+    "passages_npy/msmarco_v2.1_doc_segmented_01.npy",
+    "fd7e38c5686a0fea877aa720c74546bde44068ff5ed47991c0eec326c9e1f543",
+    1990717
+  ],
+  [
+    "passages_npy/msmarco_v2.1_doc_segmented_02.npy",
+    "56d893c98ab59abdf65e4429dd0d5291e255f6c97a45c66243551c657f18259e",
+    1898129
+  ],
+  [
+    "passages_npy/msmarco_v2.1_doc_segmented_03.npy",
+    "bccc1f79569cf480bf7e6242ae3cea73bacae1ca7a97561431af57ded46d9f53",
+    1985453
+  ],
+  [
+    "passages_npy/msmarco_v2.1_doc_segmented_04.npy",
+    "61f16c1761023c22c49716dda1444028d83fa67ac5f95136209167841cd9cfb4",
+    1877389
+  ],
+  [
+    "passages_npy/msmarco_v2.1_doc_segmented_05.npy",
+    "96294d8f4c8f52181a46bd3d25b0a4e8c9d49dfb6f42bcbb4e541fd3ce86a7a3",
+    1864695
+  ]
+]

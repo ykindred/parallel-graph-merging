@@ -1,0 +1,14 @@
+{
+  "versions": {
+    "upstream": "443a328dc71a3b7be753d52ca2b3c9a4ba77f3fd",
+    "upstream/parlaylib": "7cdb4cae8f020525f5eb4ad82e2565d1e38cfbc3",
+    "deps/eigen": "3147391d946bb4b6c68edd901f2add6ac1f31f8c",
+    "deps/abseil": "bc257a88f7c1939f24e0379f14a3589e926c950c",
+    "deps/highway": "a3f6f68fcc368e5e3025ca25805eabda9d8a456f"
+  },
+  "flags": [
+    "-O3",
+    "-march=native",
+    "-ffast-math"
+  ]
+}
